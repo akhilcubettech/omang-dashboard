@@ -34,6 +34,23 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# Make the embedded dashboard fill the whole browser window: hide Streamlit's
+# top bar, strip the default page padding, and stretch the component iframe to
+# the full viewport height. (The sidebar's own expand/collapse control is
+# separate from the header, so hiding the header keeps the sidebar reachable.)
+FULLSCREEN_CSS = """
+<style>
+  header[data-testid="stHeader"] { display: none !important; }
+  [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: 100% !important; }
+  /* Clip the fixed-height component reservation; the iframe fills the window
+     and scrolls its own content, so the outer page must not scroll.
+     (element-qualified selector outranks Streamlit's own class rule) */
+  section[data-testid="stMain"] { overflow: hidden !important; }
+  [data-testid="stMain"] [data-testid="stVerticalBlock"] { gap: 0 !important; }
+  iframe.stIFrame { height: 100vh !important; width: 100% !important; }
+</style>
+"""
+
 
 # --------------------------------------------------------------------------- #
 # Auth
@@ -125,7 +142,9 @@ def build_html(month: str) -> str:
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<style>html,body{margin:0;padding:0}</style></head><body>"
+        # Let the dashboard use the full width instead of the original 1180px cap.
+        "<style>html,body{margin:0;padding:0}.page{max-width:none !important}</style>"
+        "</head><body>"
         f"{body}</body></html>"
     )
 
@@ -195,9 +214,6 @@ def main() -> None:
                 "Commit the file to `data/` to make it permanent."
             )
 
-        with st.expander("⚙️ Display"):
-            height = st.slider("Height (px)", 600, 2200, 1000, step=50)
-
         st.divider()
         if st.button("Log out", use_container_width=True):
             st.session_state.clear()
@@ -208,7 +224,9 @@ def main() -> None:
         st.info("No data available. Use **➕ Add a month** in the sidebar to upload a month export.")
         return
 
-    components.html(build_html(month), height=height, scrolling=True)
+    st.markdown(FULLSCREEN_CSS, unsafe_allow_html=True)
+    # `height` is a fallback; FULLSCREEN_CSS stretches the iframe to fill the window.
+    components.html(build_html(month), height=1000, scrolling=True)
 
 
 if __name__ == "__main__":
